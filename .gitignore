@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+
+# Django and local configuration
+db.sqlite3
+.env
+
+# User documents and generated files
+/media/
+/uploaded_templates/
+/generated_documents/
+
+# Test and editor artifacts
+.pytest_cache/
+.coverage
+htmlcov/
+.vscode/
