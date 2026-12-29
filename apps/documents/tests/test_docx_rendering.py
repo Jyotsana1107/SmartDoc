@@ -19,8 +19,8 @@ from apps.templates_manager.services.docx_inspection import (
     inspect_docx,
     iter_document_paragraphs,
 )
+from apps.templates_manager.field_types import FieldType
 from apps.templates_manager.services.field_config import (
-    FieldType,
     FieldValueValidationError,
     TemplateFieldConfig,
 )

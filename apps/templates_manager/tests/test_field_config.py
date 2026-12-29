@@ -2,9 +2,9 @@ from dataclasses import FrozenInstanceError
 
 import pytest
 
+from apps.templates_manager.field_types import FieldType
 from apps.templates_manager.services.field_config import (
     FieldConfigurationError,
-    FieldType,
     FieldValueValidationError,
     TemplateFieldConfig,
     validate_field_values,

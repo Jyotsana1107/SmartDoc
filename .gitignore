@@ -12,6 +12,7 @@ db.sqlite3
 
 # User documents and generated files
 /media/
+/private_media/
 /uploaded_templates/
 /generated_documents/
 /experiments/output/

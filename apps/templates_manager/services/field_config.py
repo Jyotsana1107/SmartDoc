@@ -2,21 +2,11 @@
 
 from collections import Counter
 from dataclasses import dataclass
-from enum import Enum
 from typing import Mapping, Sequence
 
+from apps.templates_manager.field_types import FieldType
+
 from .docx_inspection import VALID_NAME_PATTERN
-
-
-class FieldType(str, Enum):
-    """Supported input types for detected template placeholders."""
-
-    TEXT = "text"
-    NUMBER = "number"
-    DATE = "date"
-    TELEPHONE = "telephone"
-    EMAIL = "email"
-    TEXTAREA = "textarea"
 
 
 class FieldConfigurationError(ValueError):
