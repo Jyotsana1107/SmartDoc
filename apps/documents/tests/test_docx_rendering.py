@@ -120,6 +120,35 @@ def test_renders_affidavit_and_preserves_source_hash(tmp_path):
         assert package.testzip() is None
 
 
+def test_renders_hindi_and_mixed_unicode_placeholder_names(tmp_path):
+    source = Document()
+    source.add_paragraph("बैंक: {{ बैंक }}")
+    source.add_paragraph("Account: {{ customer_नाम }}")
+    source_path = tmp_path / "hindi-template.docx"
+    source.save(source_path)
+
+    names = ("बैंक", "customer_नाम")
+    configs = _field_configs(names)
+    destination = tmp_path / "hindi-output.docx"
+
+    render_docx(
+        source_path,
+        {
+            "बैंक": "भारतीय स्टेट बैंक",
+            "customer_नाम": "ग्राहक का नाम",
+        },
+        configs,
+        destination,
+    )
+
+    output = Document(str(destination))
+    output_text = "\n".join(paragraph.text for paragraph in output.paragraphs)
+    assert output_text == (
+        "बैंक: भारतीय स्टेट बैंक\nAccount: ग्राहक का नाम"
+    )
+    assert inspect_docx(destination).placeholders == ()
+
+
 def test_preserves_supported_formatting_around_split_run_placeholder(tmp_path):
     config = _field_configs(
         ("customer_name", "split_run_name", "account_number", "document_title")

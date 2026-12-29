@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+
+{% block title %}Upload template · SmartDoc{% endblock %}
+
+{% block content %}
+  <div class="narrow-page">
+    <a class="back-link" href="{% url 'templates_manager:dashboard' %}">← All templates</a>
+    <section class="page-heading compact-heading">
+      <div>
+        <p class="eyebrow">STEP 1 OF 2</p>
+        <h1>Upload a Word template</h1>
+        <p class="intro">SmartDoc will inspect your DOCX and find supported placeholders such as <code>{% templatetag openvariable %} customer_name {% templatetag closevariable %}</code>.</p>
+      </div>
+    </section>
+
+    {% if diagnostics %}
+      <div class="alert alert-error" role="alert">
+        <strong>We found placeholder syntax that needs attention.</strong>
+        <ul>
+          {% for diagnostic in diagnostics %}
+            <li>{{ diagnostic.location }}: {{ diagnostic.message }} ({{ diagnostic.text }})</li>
+          {% endfor %}
+        </ul>
+        <p>Update the original DOCX and upload it again.</p>
+      </div>
+    {% endif %}
+
+    <form class="panel form-stack" method="post" enctype="multipart/form-data">
+      {% csrf_token %}
+      {% if form.non_field_errors %}
+        <div class="alert alert-error" role="alert">{{ form.non_field_errors }}</div>
+      {% endif %}
+      <div class="form-field">
+        <label for="{{ form.name.id_for_label }}">Template name</label>
+        {{ form.name }}
+        {{ form.name.errors }}
+      </div>
+      <div class="form-field">
+        <label for="{{ form.description.id_for_label }}">Description <span class="optional-label">Optional</span></label>
+        {{ form.description }}
+        {{ form.description.errors }}
+      </div>
+      <div class="form-field">
+        <label for="{{ form.template_file.id_for_label }}">DOCX file</label>
+        {{ form.template_file }}
+        <span class="help-text">Choose a Microsoft Word .docx file. The original is kept private and unchanged.</span>
+        {{ form.template_file.errors }}
+      </div>
+      <div class="form-actions">
+        <a class="button button-quiet" href="{% url 'templates_manager:dashboard' %}">Cancel</a>
+        <button class="button button-primary" type="submit">Inspect document</button>
+      </div>
+    </form>
+  </div>
+{% endblock %}

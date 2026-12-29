@@ -108,6 +108,53 @@ def test_field_config_rejects_invalid_names_and_field_types():
         )
 
 
+@pytest.mark.parametrize(
+    "name",
+    [
+        "customer_name",
+        "बैंक",
+        "शाखा",
+        "खाता_संख्या",
+        "मोबाइल_नंबर",
+        "नया_मोबाइल_नंबर",
+        "दिनांक",
+        "हस्ताक्षर",
+        "नाम",
+        "ग्राहक_नाम",
+        "customer_नाम",
+        "नाम_१२३",
+        "cafe\u0301",
+    ],
+)
+def test_field_config_accepts_unicode_identifiers_exactly(name):
+    config = TemplateFieldConfig.for_placeholder(
+        name,
+        field_type=FieldType.TEXT,
+    )
+
+    assert config.placeholder == name
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "",
+        "customer name",
+        "name|upper",
+        "name()",
+        "name.value",
+        "123name",
+        "नाम name",
+    ],
+)
+def test_field_config_rejects_invalid_identifiers(name):
+    with pytest.raises(FieldConfigurationError, match="placeholder name"):
+        TemplateFieldConfig.for_placeholder(
+            name,
+            field_type=FieldType.TEXT,
+        )
+
+
 def test_required_field_does_not_need_blank_length():
     config = TemplateFieldConfig.for_placeholder(
         "required_value", field_type=FieldType.TEXT

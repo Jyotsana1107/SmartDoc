@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+
+{% block title %}Generate document · SmartDoc{% endblock %}
+
+{% block content %}
+  <div class="narrow-page">
+    <a class="back-link" href="{% url 'templates_manager:dashboard' %}">← All templates</a>
+    <section class="page-heading compact-heading">
+      <div>
+        <p class="eyebrow">READY TO GENERATE</p>
+        <h1>{{ template.name }}</h1>
+        <p class="intro">Enter the requested information. Your entries are used as provided in the generated Word document.</p>
+      </div>
+    </section>
+
+    <form class="panel form-stack" method="post">
+      {% csrf_token %}
+      {% if form.non_field_errors %}
+        <div class="alert alert-error" role="alert">{{ form.non_field_errors }}</div>
+      {% endif %}
+      {% for field in form %}
+        <div class="form-field">
+          <label for="{{ field.id_for_label }}">
+            {{ field.label }}
+            {% if field.field.required %}<span class="required-mark" aria-label="required">*</span>{% else %}<span class="optional-label">Optional</span>{% endif %}
+          </label>
+          {{ field }}
+          {{ field.errors }}
+          {% if field.field.widget.input_type == "date" %}
+            <span class="help-text">The date input is passed to the document without server-side reformatting.</span>
+          {% endif %}
+        </div>
+      {% empty %}
+        <p class="muted">This template has no fields to fill.</p>
+      {% endfor %}
+      <div class="form-actions">
+        <a class="button button-quiet" href="{% url 'templates_manager:dashboard' %}">Cancel</a>
+        <button class="button button-primary" type="submit">Generate and download DOCX</button>
+      </div>
+    </form>
+  </div>
+{% endblock %}

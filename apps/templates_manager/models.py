@@ -101,7 +101,7 @@ class TemplateField(models.Model):
     placeholder = models.CharField(max_length=255)
     label = models.CharField(max_length=255)
     field_type = models.CharField(max_length=20, choices=FIELD_TYPE_CHOICES)
-    required = models.BooleanField(default=True)
+    required = models.BooleanField(default=False)
     default_value = models.TextField(null=True, blank=True, default=None)
     display_order = models.PositiveIntegerField(default=0)
     blank_length = models.PositiveIntegerField(null=True, blank=True)

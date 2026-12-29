@@ -6,7 +6,7 @@ from typing import Mapping, Sequence
 
 from apps.templates_manager.field_types import FieldType
 
-from .docx_inspection import VALID_NAME_PATTERN
+from .docx_inspection import is_valid_placeholder_name
 
 
 class FieldConfigurationError(ValueError):
@@ -57,7 +57,7 @@ class TemplateFieldConfig:
     blank_length: int | None = None
 
     def __post_init__(self) -> None:
-        if not VALID_NAME_PATTERN.fullmatch(self.placeholder):
+        if not is_valid_placeholder_name(self.placeholder):
             raise FieldConfigurationError(
                 f"Invalid placeholder name: {self.placeholder!r}."
             )
@@ -124,11 +124,10 @@ class TemplateFieldConfig:
         )
 
 
-def validate_field_values(
+def validate_field_configs(
     field_configs: Sequence[TemplateFieldConfig],
-    values: Mapping[str, object],
-) -> dict[str, object]:
-    """Apply defaults and validate required, empty, and unknown values."""
+) -> None:
+    """Reject repeated placeholder definitions before using field configs."""
     configured_names = [field.placeholder for field in field_configs]
     duplicates = sorted(
         name
@@ -140,7 +139,16 @@ def validate_field_values(
             "Duplicate field configurations: " + ", ".join(duplicates)
         )
 
-    unknown_fields = tuple(sorted(set(values) - set(configured_names)))
+
+def validate_field_values(
+    field_configs: Sequence[TemplateFieldConfig],
+    values: Mapping[str, object],
+) -> dict[str, object]:
+    """Apply defaults and validate required, empty, and unknown values."""
+    validate_field_configs(field_configs)
+
+    configured_names = {field.placeholder for field in field_configs}
+    unknown_fields = tuple(sorted(set(values) - configured_names))
     missing_fields = []
     empty_fields = []
     normalized_values: dict[str, object] = {}

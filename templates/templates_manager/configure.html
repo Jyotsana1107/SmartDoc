@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+
+{% block title %}Configure fields · SmartDoc{% endblock %}
+
+{% block content %}
+  <div class="wide-page">
+    <a class="back-link" href="{% url 'templates_manager:dashboard' %}">← All templates</a>
+    <section class="page-heading compact-heading">
+      <div>
+        <p class="eyebrow">STEP 2 OF 2 · {{ inspection.names|length }} FIELDS DETECTED</p>
+        <h1>Configure your fields</h1>
+        <p class="intro">Set the labels and input behavior. Placeholder keys stay connected to the original DOCX.</p>
+      </div>
+    </section>
+
+    <div class="source-summary">
+      <div class="document-icon" aria-hidden="true">DOC</div>
+      <div>
+        <strong>{{ pending.name }}</strong>
+        <p class="muted">{{ pending.original_filename }}</p>
+      </div>
+    </div>
+
+    {% if service_error %}
+      <div class="alert alert-error" role="alert">{{ service_error }}</div>
+    {% endif %}
+    {% if formset.non_form_errors %}
+      <div class="alert alert-error" role="alert">{{ formset.non_form_errors }}</div>
+    {% endif %}
+
+    <form id="cancel-upload-form" method="post" action="{% url 'templates_manager:cancel_template_upload' %}">
+      {% csrf_token %}
+    </form>
+    <form method="post" class="form-stack">
+      {% csrf_token %}
+      {{ formset.management_form }}
+      <div class="config-list">
+        {% for form in formset %}
+          <section class="config-card">
+            {{ form.placeholder }}
+            {% if form.non_field_errors %}
+              <div class="alert alert-error" role="alert">{{ form.non_field_errors }}</div>
+            {% endif %}
+            <div class="config-title">
+              <div>
+                <h2>{{ form.initial.placeholder }}</h2>
+                {% with detected=inspection.placeholders|dictsort:"name" %}
+                  {% for placeholder in detected %}
+                    {% if placeholder.name == form.initial.placeholder %}
+                      <p class="muted">{{ placeholder.count }} occurrence{{ placeholder.count|pluralize }}</p>
+                    {% endif %}
+                  {% endfor %}
+                {% endwith %}
+              </div>
+              <span class="key-chip">{{ form.initial.placeholder }}</span>
+            </div>
+            <div class="config-grid">
+              <div class="form-field">
+                <label for="{{ form.label.id_for_label }}">Display label</label>
+                {{ form.label }}
+                {{ form.label.errors }}
+              </div>
+              <div class="form-field">
+                <label for="{{ form.field_type.id_for_label }}">Input type</label>
+                {{ form.field_type }}
+                {{ form.field_type.errors }}
+              </div>
+              <div class="form-field">
+                <label for="{{ form.display_order.id_for_label }}">Display order</label>
+                {{ form.display_order }}
+                {{ form.display_order.errors }}
+              </div>
+              <div class="form-field">
+                <label for="{{ form.blank_length.id_for_label }}">Blank line length</label>
+                {{ form.blank_length }}
+                <span class="help-text">Required fields need no blank line. Optional fields need a positive length.</span>
+                {{ form.blank_length.errors }}
+              </div>
+              <div class="form-field default-field">
+                <label for="{{ form.default_value.id_for_label }}">Default value</label>
+                {{ form.default_value }}
+                <label class="checkbox-label">
+                  {{ form.has_default }} Use this default value
+                </label>
+                {{ form.default_value.errors }}
+              </div>
+              <div class="form-field checkbox-field">
+                <label class="checkbox-label">
+                  {{ form.required }} Required field
+                </label>
+                <span class="help-text">Optional fields render the configured blank line when left empty.</span>
+                {{ form.required.errors }}
+              </div>
+            </div>
+          </section>
+        {% empty %}
+          <div class="empty-inline">No placeholders were found in this document.</div>
+        {% endfor %}
+      </div>
+      <div class="form-actions">
+        <button class="button button-quiet" type="submit" form="cancel-upload-form">Cancel upload</button>
+        <button class="button button-primary" type="submit">Save template</button>
+      </div>
+    </form>
+  </div>
+{% endblock %}

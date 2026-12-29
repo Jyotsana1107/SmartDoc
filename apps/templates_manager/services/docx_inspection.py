@@ -5,12 +5,15 @@ from collections import defaultdict
 from dataclasses import dataclass
 from os import PathLike
 from typing import BinaryIO, Iterator, Union
+import unicodedata
 from zipfile import BadZipFile
 
 from docx import Document
 from docx.document import Document as DocumentObject
 from docx.opc.exceptions import PackageNotFoundError
 from docx.table import Table
+from docx.oxml.table import CT_Tbl
+from docx.oxml.text.paragraph import CT_P
 from docx.text.paragraph import Paragraph
 from lxml.etree import XMLSyntaxError
 
@@ -18,7 +21,23 @@ from lxml.etree import XMLSyntaxError
 DocxSource = Union[str, PathLike[str], BinaryIO]
 
 PLACEHOLDER_PATTERN = re.compile(r"\{\{([^{}]*)\}\}", re.DOTALL)
-VALID_NAME_PATTERN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+
+def is_valid_placeholder_name(name: str) -> bool:
+    """Validate a simple Unicode identifier without rewriting its spelling."""
+    if not name:
+        return False
+
+    first_category = unicodedata.category(name[0])
+    if name[0] != "_" and not first_category.startswith("L"):
+        return False
+
+    return all(
+        character == "_"
+        or unicodedata.category(character).startswith(("L", "M"))
+        or unicodedata.category(character) == "Nd"
+        for character in name[1:]
+    )
 
 
 class InvalidDocxError(ValueError):
@@ -82,21 +101,52 @@ def _iter_table_paragraphs(
             cell_location = (
                 f"{location}, row {row_number}, cell {cell_number}"
             )
-            for paragraph_number, paragraph in enumerate(
-                cell.paragraphs, start=1
-            ):
-                yield (
-                    f"{cell_location}, paragraph {paragraph_number}",
-                    paragraph,
-                )
+            paragraph_number = 0
+            table_number = 0
+            for block in cell._tc.iterchildren():
+                if isinstance(block, CT_P):
+                    paragraph_number += 1
+                    yield (
+                        f"{cell_location}, paragraph {paragraph_number}",
+                        Paragraph(block, cell),
+                    )
+                elif isinstance(block, CT_Tbl):
+                    table_number += 1
+                    nested_location = (
+                        f"{cell_location}, nested table {table_number}"
+                    )
+                    yield from _iter_table_paragraphs(
+                        Table(block, cell),
+                        nested_location,
+                        seen_cells,
+                    )
 
-            for table_number, nested_table in enumerate(cell.tables, start=1):
-                nested_location = (
-                    f"{cell_location}, nested table {table_number}"
-                )
-                yield from _iter_table_paragraphs(
-                    nested_table, nested_location, seen_cells
-                )
+
+def _iter_container_paragraphs(
+    container, location: str, seen_cells: set[object]
+) -> Iterator[tuple[str, Paragraph]]:
+    """Yield paragraphs and nested table paragraphs in XML document order."""
+    element = getattr(container, "_element", None)
+    if element is None:
+        element = container._tc
+
+    paragraph_number = 0
+    table_number = 0
+    separator = " " if location == "Body" else ", "
+    for block in element.iterchildren():
+        if isinstance(block, CT_P):
+            paragraph_number += 1
+            yield (
+                f"{location}{separator}paragraph {paragraph_number}",
+                Paragraph(block, container),
+            )
+        elif isinstance(block, CT_Tbl):
+            table_number += 1
+            yield from _iter_table_paragraphs(
+                Table(block, container),
+                f"{location}{separator}table {table_number}",
+                seen_cells,
+            )
 
 
 def iter_document_paragraphs(
@@ -105,13 +155,11 @@ def iter_document_paragraphs(
     """Yield paragraphs across the body, tables, headers, and footers."""
     seen_cells = set()
 
-    for paragraph_number, paragraph in enumerate(document.paragraphs, start=1):
-        yield f"Body paragraph {paragraph_number}", paragraph
-
-    for table_number, table in enumerate(document.tables, start=1):
-        yield from _iter_table_paragraphs(
-            table, f"Body table {table_number}", seen_cells
-        )
+    yield from _iter_container_paragraphs(
+        document._body,
+        "Body",
+        seen_cells,
+    )
 
     story_types = (
         ("header", "header"),
@@ -132,16 +180,11 @@ def iter_document_paragraphs(
             if part_name in seen_parts:
                 continue
             seen_parts.add(part_name)
-            location = f"Section {section_number} {label}"
-            for paragraph_number, paragraph in enumerate(
-                story.paragraphs, start=1
-            ):
-                yield f"{location}, paragraph {paragraph_number}", paragraph
-
-            for table_number, table in enumerate(story.tables, start=1):
-                yield from _iter_table_paragraphs(
-                    table, f"{location}, table {table_number}", seen_cells
-                )
+            yield from _iter_container_paragraphs(
+                story,
+                f"Section {section_number} {label}",
+                seen_cells,
+            )
 
 
 def inspect_document(document: DocumentObject) -> DocumentInspection:
@@ -176,7 +219,7 @@ def inspect_document(document: DocumentObject) -> DocumentInspection:
                         text=match.group(0),
                     )
                 )
-            elif not VALID_NAME_PATTERN.fullmatch(name):
+            elif not is_valid_placeholder_name(name):
                 diagnostics.append(
                     PlaceholderDiagnostic(
                         code="unsupported_syntax",
@@ -217,7 +260,7 @@ def inspect_document(document: DocumentObject) -> DocumentInspection:
 
     placeholders = tuple(
         PlaceholderInfo(name, tuple(locations))
-        for name, locations in sorted(occurrences.items())
+        for name, locations in occurrences.items()
     )
     return DocumentInspection(placeholders, tuple(diagnostics))
 

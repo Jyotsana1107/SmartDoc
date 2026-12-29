@@ -125,6 +125,10 @@ def test_template_fields_are_related_ordered_and_support_field_types(tmp_path):
         assert earlier.field_type == FieldType.NUMBER.value
 
 
+def test_new_template_fields_default_to_optional():
+    assert TemplateField._meta.get_field("required").default is False
+
+
 def test_template_field_allows_empty_default_distinct_from_no_default(tmp_path):
     with isolated_storage(tmp_path):
         template = create_template()

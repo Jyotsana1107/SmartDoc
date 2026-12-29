@@ -1,5 +1,6 @@
 from pathlib import Path
 
+import pytest
 from docx import Document
 
 from apps.templates_manager.services.docx_inspection import (
@@ -108,3 +109,88 @@ def test_ordinary_single_braces_are_not_malformed_template_syntax():
 
     assert inspection.names == ("customer_name",)
     assert inspection.diagnostics == ()
+
+
+def test_placeholder_names_follow_first_document_occurrence_and_deduplicate():
+    document = Document()
+    document.add_paragraph(
+        "First {{ second }}; next {{ first }}; repeated {{ second }}"
+    )
+    table = document.add_table(rows=1, cols=1)
+    table.cell(0, 0).text = "Third {{ third }}; repeat {{ first }}"
+    document.add_paragraph("Fourth {{ fourth }}")
+
+    inspection = inspect_document(document)
+
+    assert inspection.names == ("second", "first", "third", "fourth")
+    assert {
+        placeholder.name: placeholder.count
+        for placeholder in inspection.placeholders
+    } == {
+        "second": 2,
+        "first": 2,
+        "third": 1,
+        "fourth": 1,
+    }
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "customer_name",
+        "बैंक",
+        "शाखा",
+        "खाता_संख्या",
+        "मोबाइल_नंबर",
+        "नया_मोबाइल_नंबर",
+        "दिनांक",
+        "हस्ताक्षर",
+        "नाम",
+        "ग्राहक_नाम",
+        "customer_नाम",
+        "नाम_१२३",
+        "cafe\u0301",
+    ],
+)
+def test_inspects_unicode_placeholder_identifiers_without_rewriting(name):
+    document = Document()
+    document.add_paragraph(f"Value: {{{{ {name} }}}}")
+
+    inspection = inspect_document(document)
+
+    assert inspection.names == (name,)
+    assert inspection.diagnostics == ()
+
+
+@pytest.mark.parametrize(
+    "placeholder",
+    [
+        "{{ }}",
+        "{{ customer name }}",
+        "{{ customer_name | upper }}",
+        "{{ customer_name + other }}",
+        "{{ customer_name() }}",
+        "{{ customer_name.value }}",
+        "{{ 123name }}",
+    ],
+)
+def test_rejects_invalid_unicode_placeholder_syntax(placeholder):
+    document = Document()
+    document.add_paragraph(f"Invalid: {placeholder}")
+
+    inspection = inspect_document(document)
+
+    assert inspection.placeholders == ()
+    assert inspection.diagnostics
+
+
+def test_malformed_unicode_placeholder_is_reported():
+    document = Document()
+    document.add_paragraph("Malformed: {{ ग्राहक_नाम }")
+
+    inspection = inspect_document(document)
+
+    assert inspection.placeholders == ()
+    assert [item.code for item in inspection.diagnostics] == [
+        "malformed_braces"
+    ]
