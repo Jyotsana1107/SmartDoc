@@ -1,4 +1,4 @@
- """Render sample DOCX files with synthetic values and verify the output."""
+"""Render sample DOCX files with synthetic values and verify the output."""
 
 import argparse
 from collections import Counter
